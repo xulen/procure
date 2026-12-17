@@ -6,6 +6,7 @@ Script modular para escanear y descargar la documentación de convocatorias púb
 
 ```
 procurment/
+├── instalar.py            # Instalador para Windows y Linux
 ├── requirements.txt       # Dependencias Python
 ├── README.md
 └── src/
@@ -32,28 +33,38 @@ procurment/
 
 ## Instalación
 
-Requiere **Python 3.10+**.
+Requiere **Python 3.10+** con soporte para entornos virtuales y conexión a Internet.
+Desde la raíz del repositorio, ejecutá el bloque correspondiente a tu sistema.
 
-```bash
-# Instalar dependencias
-pip install -r requirements.txt
+**Windows 11 (PowerShell)**
 
-# Instalar el binario de Chromium para Playwright (CAF lo usa para el warmup,
-# BID lo usa como navegador completo — ver sección BID más abajo)
-playwright install chromium
-
-# BID además necesita Xvfb (display virtual — Chrome corre "con pantalla"
-# pero sin abrir ninguna ventana visible)
-sudo apt install xvfb
+```powershell
+py -3 instalar.py
+.\.venv\Scripts\python.exe src/main.py --help
 ```
 
-**BID necesita un display real (no headless), pero no visible.** Por
-defecto `bids_browser.py` lanza su propio Xvfb (display virtual `:97`) y
-corre Chrome ahí — no aparece ninguna ventana en pantalla. Si hace falta
-debuggear viendo el navegador (ej. en WSL2 con WSLg), se puede instanciar
-`BidBrowser(use_virtual_display=False)` para que use el display real. Ver
-la sección "BID — por qué no es scraping headless" para el motivo de por
-qué hace falta esto en primer lugar.
+Si no tenés el lanzador `py`, usá `python instalar.py`.
+
+**Linux**
+
+```bash
+python3 instalar.py
+.venv/bin/python src/main.py --help
+```
+
+En Debian/Ubuntu, si falta el módulo para crear entornos, instalá
+`sudo apt install python3-venv`. El instalador también admite `virtualenv`.
+Playwright puede pedir `sudo` para instalar las bibliotecas de Chromium y
+Xvfb con APT. Si ya están instaladas, usá `python3 instalar.py --sin-sistema`.
+En distribuciones sin APT, instalá esos paquetes manualmente antes de usar esa opción.
+
+El script crea o reutiliza `.venv`, instala `requirements.txt` y descarga Chromium.
+Para los ejemplos siguientes, reemplazá `python` por el ejecutable del entorno
+que figura arriba o activá el entorno primero.
+
+El BID abre una ventana de Chromium en Windows. En Linux usa Xvfb por
+defecto (pantalla virtual `:97`). Para ver la ventana en Linux, usá
+`BidBrowser(use_virtual_display=False)` en una sesión gráfica.
 
 ### Dependencias
 
@@ -146,7 +157,7 @@ python src/main.py --source worldbank -o ./proyectos-bm --pages 10
 
 Por eso `bids_browser.py` lanza el Chromium de Playwright a mano (headed) y
 recién después se conecta vía `connect_over_cdp` — **necesita un display
-real, no headless**, aunque no tiene que ser visible: por defecto usa un
+real, no headless**, aunque no tiene que ser visible: en Linux usa por defecto un
 Xvfb propio (display virtual), así que no aparece ninguna ventana en
 pantalla.
 
@@ -418,7 +429,7 @@ open resumen/_report.html       # macOS
 - **Respeto al servidor**: Delays configurables entre peticiones (configurable en `config.py`)
 - **Reintentos automáticos**: 3 intentos por petición con backoff exponencial
 - **CAF usa Playwright**: solo para el warmup inicial (resolver el challenge anti-bot y capturar cookies); el resto del scraping es `requests` + `BeautifulSoup`
-- **BID usa un Chromium real, no headless**: `www.iadb.org` bloquea el modo headless (con o sin banderas de automatización), así que `bids_browser.py` lanza Chromium a mano (headed, sin banderas de Playwright.launch()) y se conecta vía `connect_over_cdp` — corre sobre un Xvfb propio por default, sin ventana visible (ver sección "BID — por qué no es scraping headless")
+- **BID usa un Chromium real, no headless**: `www.iadb.org` bloquea el modo headless (con o sin banderas de automatización), así que `bids_browser.py` lanza Chromium a mano (headed, sin banderas de Playwright.launch()) y se conecta vía `connect_over_cdp` — en Linux corre sobre un Xvfb propio por default, sin ventana visible (ver sección "BID — por qué no es scraping headless")
 - **World Bank no necesita nada especial**: API pública sin protección anti-bot, todo por `requests` (ver sección "World Bank — API pública, sin scraping")
 - **Reportes amigables**: `_report.html` y `_report.xlsx` para consulta sin conocimientos técnicos
 - **Múltiples fuentes**: Soporta escanear y reportar sobre múltiples fuentes (CAF, BID, World Bank) simultáneamente. Usá `--source all` para correr las tres en secuencia, o ejecutá cada fuente por separado para acotar páginas por fuente. Los reportes detectan automáticamente todas las carpetas con `_index.json` bajo el directorio raíz.

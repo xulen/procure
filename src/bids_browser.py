@@ -30,7 +30,7 @@ bien con requests). Por eso `download()` acá abajo usa `page.request`, que
 comparte la pila de red del propio Chromium.
 """
 
-import glob
+import sys
 import os
 import re
 import subprocess
@@ -38,26 +38,15 @@ import time
 
 from playwright.sync_api import sync_playwright
 
-_CHROMIUM_CACHE = os.path.expanduser("~/.cache/ms-playwright")
 _DEFAULT_PROFILE_DIR = os.path.expanduser("~/.cache/procurment/bid-chrome-profile")
 _DEFAULT_PORT = 9421
 _DEFAULT_VIRTUAL_DISPLAY = ":97"
 
 
-def _find_chromium_binary():
-    candidates = sorted(glob.glob(os.path.join(_CHROMIUM_CACHE, "chromium-*", "chrome-linux64", "chrome")))
-    if not candidates:
-        raise RuntimeError(
-            "No se encontró el Chromium de Playwright en "
-            f"{_CHROMIUM_CACHE}. Corré `playwright install chromium`."
-        )
-    return candidates[-1]
-
-
 class BidBrowser:
     """Maneja el ciclo de vida de un Chromium real + la conexión Playwright.
 
-    Por defecto corre sobre un display virtual propio (Xvfb) para no abrir
+    En Linux, por defecto corre sobre un display virtual propio (Xvfb) para no abrir
     una ventana visible. Pasá use_virtual_display=False para usar el
     display real (ej. WSLg) y ver la ventana — útil para debuggear.
     """
@@ -66,7 +55,7 @@ class BidBrowser:
                  use_virtual_display=True, virtual_display=_DEFAULT_VIRTUAL_DISPLAY):
         self._port = port
         self._profile_dir = profile_dir
-        self._use_virtual_display = use_virtual_display
+        self._use_virtual_display = use_virtual_display and sys.platform.startswith("linux")
         self._virtual_display = virtual_display
         self._proc = None
         self._xvfb_proc = None
@@ -75,8 +64,16 @@ class BidBrowser:
         self._page = None
 
     def start(self):
+        try:
+            return self._start()
+        except Exception:
+            self.close()
+            raise
+
+    def _start(self):
         os.makedirs(self._profile_dir, exist_ok=True)
-        chrome_bin = _find_chromium_binary()
+        self._playwright = sync_playwright().start()
+        chrome_bin = self._playwright.chromium.executable_path
 
         env = os.environ.copy()
 
@@ -102,8 +99,6 @@ class BidBrowser:
             stderr=subprocess.DEVNULL,
             env=env,
         )
-
-        self._playwright = sync_playwright().start()
 
         last_error = None
         for _ in range(20):
